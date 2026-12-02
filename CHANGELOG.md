@@ -4,8 +4,8 @@
 
 ### 破坏性变更
 
-- 移除旧版 v1 非运行时目录（`nature-figure/`、`figure-preflight/`、`scientific-schematic/`、`shared/`）及遗留 v1 Schema 与旧测试。
-- 将原有 8 个 5 行碎片化空壳 Skill 合并为单一权威 `research-figure` Skill（根目录 `SKILL.md`、`AGENTS.md` 及 `skills/research-figure/rules/` 下 5 份按需规则）。
+- 移除旧版 v1 非运行时目录（`nature-figure/`、`figure-preflight/`、`scientific-schematic/`、`shared/`）、遗留 v1 Schema/测试、根目录镜像副本及跟踪在仓库中的编译二进制。
+- 将原有 8 个 5 行碎片化空壳 Skill 合并为单一权威 `research-figure` Skill（根目录 `SKILL.md`、`AGENTS.md` 与 `rules/{layout,plots,style,imaging,audit}.md`），并将期刊配置合并为单文件 `resources/profiles.yaml`，维护脚本收拢为 `scripts/check.py` 与 `scripts/release.py`。
 
 ### 新增功能
 
@@ -14,7 +14,7 @@
 - **独立审计引擎（`rfig check` / `check_figure`）**：支持 PyMuPDF 页面外文字裁切检测（`INFINITE_RECT`）、跨行文本重叠检测、Type 3 点阵字体与假矢量栅格 PDF 预警、Machado (2009) 红绿色盲 + 灰度四联证明图、非背景重复区块筛查、双向主张-数据核对、`--strict` 模式与 Markdown 审计报告。
 - **零外部依赖本地 MCP 服务（`rfig mcp`）**：暴露 8 个原子工具与 6 份 `rfig://` 规范资源。
 - **数据与 CLI 升级**：支持 CSV/TSV/JSON 数据源与可审计显式变换（`dropna`、`filter`、`log10`、`log2`），新增 `rfig presets`、`rfig scaffold`、`rfig inspect-data`、`rfig caption`，并扩展多 Agent 递归 Skill 安装器（`codex`、`claude`、`antigravity`、`opencode`、`generic`）。
-- **旗舰示例**：新增 `examples/nature_multipanel/`（通过 `--strict` 审计的 183×112 mm 5 面板 Nature 双栏综合图）。
+- **旗舰示例**：新增 `examples/showcase.py`（通过 `--strict` 检查的 183×112 mm 5 面板 Nature 双栏综合图，附 `examples/showcase.png` 与 `examples/showcase_cvd.png`）。
 
 ### 问题修复
 
