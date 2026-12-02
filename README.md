@@ -6,11 +6,11 @@
 [![Release: v3.0.0](https://img.shields.io/badge/Release-v3.0.0-0072B2.svg)](CHANGELOG.md)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](pyproject.toml)
 
-Research Figure 是面向科研论文与学术展示的绘图规范、Python 多面板拼版库（`FigureBoard`）、期刊规格检查器（`rfig check`）与本地 MCP 工具集（`rfig mcp`）。它专管定量数据图、多面板论文图、原始显微/印迹无损拼版、分子结构外源渲染图整合与证据绑定示意图；通用软件架构、UML 或产品流程图交由工程绘图工具处理。
+Research Figure 是面向学术论文与科研展示的绘图规范、Python 多面板拼版库（`FigureBoard`）、期刊规格检查器（`rfig check`）与本地 MCP 服务（`rfig mcp`）。它专管定量数据图、多面板论文图、原始显微/印迹无损拼版、分子结构外源渲染图整合与证据绑定示意图；通用软件架构、UML 或产品流程图交由工程绘图工具处理。
 
-![Nature 双栏 5 面板示例（183 x 112 mm）](examples/nature_multipanel/outputs/FigShowcase.png)
+![Nature 双栏 5 面板示例（183 x 112 mm）](examples/showcase.png)
 
-*由 [examples/nature_multipanel/build_figure.py](examples/nature_multipanel/build_figure.py) 按 Nature 双栏物理尺寸（`183 × 112 mm`）生成，通过 `rfig check --journal nature --strict`。配套四联色盲与灰度图见 [accessibility_proof.png](examples/nature_multipanel/outputs/accessibility_proof.png)。*
+*由 [examples/showcase.py](examples/showcase.py) 按 Nature 双栏物理尺寸（`183 × 112 mm`）生成并通过 `rfig check --journal nature --strict`；配套四联色盲与灰度图见 [examples/showcase_cvd.png](examples/showcase_cvd.png)。*
 
 ## 仓库结构
 
@@ -18,18 +18,16 @@ Research Figure 是面向科研论文与学术展示的绘图规范、Python 多
 |---|---|
 | [SKILL.md](SKILL.md) | Agent Skill 根目录入口（支持直接软链挂载） |
 | [AGENTS.md](AGENTS.md) | 工作顺序、双轨构建方式、规则路由与约束 |
-| [skills/research-figure/](skills/research-figure/) | 打包同步的 Skill 与 5 份按需加载规则（`rules/*.md`） |
-| [src/research_figures/](src/research_figures/) | Python 实现：`style`、`stats`、`board`、`contracts`、`rules`、`render`、`audit`、`agent`、`mcp_server`、`cli` |
-| [src/research_figures/resources/](src/research_figures/resources/) | 随 wheel 分发的规范、期刊配置、来源表、Schema、模板与自检样例 |
-| [profiles/](profiles/) 与 [references/sources.yaml](references/sources.yaml) | 同步镜像的期刊规则（Nature、Science、Cell、PNAS、IEEE、generic）与官方来源 |
-| [examples/nature_multipanel/](examples/nature_multipanel/) | 183×112 mm Nature 双栏 5 面板示例与审计报告 |
-| [examples/basic_contract/](examples/basic_contract/) | 声明式 `FigureContract`、`SemanticGraph` 与投稿打包示例 |
-| [packages/npm/](packages/npm/) | npm CLI 包装包（`@yhyb24p/research-figure`）与 Linux x64 原生启动器 |
-| [tests/](tests/) | 单元与集成测试 |
+| [rules/](rules/) | 5 份按需加载规则：`layout.md`、`plots.md`、`style.md`、`imaging.md`、`audit.md` |
+| [src/research_figures/](src/research_figures/) | Python 包：`style`、`plots`、`board`、`policy`、`render`、`audit`、`agent`、`mcp`、`cli` 与内置 `resources/`（`profiles.yaml`、`sources.yaml`、`contract.schema.json`） |
+| [examples/](examples/) | 5 面板 Nature 示例（`showcase.py`）与声明式契约样例（`contract/`） |
+| [packages/npm/](packages/npm/) | npm CLI 包装包（`@yhyb24p/research-figure`）与 Linux x64 原生启动器配置 |
+| [scripts/](scripts/) | 一致性与同步校验（`check.py`）、发版与打包（`release.py`） |
+| [tests/](tests/) | 领域测试：`test_render.py`、`test_audit.py`、`test_cli.py` |
 
 ## 安装
 
-Python 环境（Linux / macOS / Windows，Python 3.11+）：
+Python（Linux / macOS / Windows，Python 3.11+）：
 
 ```bash
 uv tool install research-figure-skills
@@ -101,7 +99,7 @@ report = inspect(out / "Fig1.pdf", journal="nature", cvd_proof_path=out / "acces
 
 - 将 `medium="paper"` 改为 `"slides"` 或 `"poster"` 可按比例缩放画布、字号与线宽。
 - `annotate_significance` 要求显式传入统计检验名称与精确 $p$ 值。
-- `place_image` 只读保留原图 `SHA-256`，要求显式标定 `um_per_px` 才能绘制比例尺，并阻止 `healing`/`clone`/`content_aware`/`object_removal`/`generative_fill`/`ai_denoising`/`ai_super_resolution` 等修改原图像素的操作。
+- `place_image` 只读保留原图 `SHA-256`，要求显式 `um_per_px` 标定比例尺，并阻止 `healing`/`clone`/`content_aware`/`object_removal`/`generative_fill`/`ai_denoising`/`ai_super_resolution`。
 
 ### 2. 独立检查任意 Matplotlib / Seaborn / PDF 图表
 
@@ -112,23 +110,23 @@ report = check_figure(fig, journal="nature", out_dir="outputs/Fig1", cvd_proof=T
 ```
 
 ```bash
-rfig check outputs/Fig1/Fig1.pdf --journal nature --cvd-proof --strict --format md --out outputs/Fig1/audit-report.md
+rfig check outputs/Fig1/Fig1.pdf --journal nature --cvd-proof --strict --format md --out outputs/Fig1/audit.md
 rfig check raw/western_blot.png --screen-duplication --cvd-proof
 ```
 
-检查项覆盖：页面外文字裁切（PyMuPDF `INFINITE_RECT`）、跨行文本重叠、Type 3 点阵字体与栅格化 PDF、最小印刷字号、精确 mm 尺寸、真实有效 DPI、Machado (2009) 红绿色盲与灰度四联图、非背景区块重复筛查，以及绑定契约时的双向主张-数据一致性核对。
+检查覆盖页面外文字裁切（PyMuPDF `INFINITE_RECT`）、跨行文本重叠、Type 3 点阵字体与栅格化 PDF、最小印刷字号、精确 mm 尺寸、真实有效 DPI、Machado (2009) 红绿色盲与灰度四联图、非背景区块重复筛查，以及绑定契约时的双向主张-数据一致性核对。
 
 ### 3. 声明式契约渲染与投稿打包
 
 ```bash
-rfig validate examples/basic_contract/figure.contract.yaml
-rfig render examples/basic_contract/figure.contract.yaml
-rfig check examples/basic_contract/outputs/Fig1/Fig1.pdf --contract examples/basic_contract/figure.contract.yaml --cvd-proof --strict
-rfig caption examples/basic_contract/figure.contract.yaml
-rfig package examples/basic_contract/figure.contract.yaml --submission
+rfig validate examples/contract/figure.yaml
+rfig render examples/contract/figure.yaml
+rfig check examples/contract/outputs/Fig1/Fig1.pdf --contract examples/contract/figure.yaml --cvd-proof --strict
+rfig caption examples/contract/figure.yaml
+rfig package examples/contract/figure.yaml --submission
 ```
 
-支持 CSV、TSV 与 JSON 输入及显式预处理变换（`dropna`、`filter`、`log10`、`log2`），未声明的缺失值、平滑或插值直接报错。
+支持 CSV、TSV 与 JSON 输入及显式变换（`dropna`、`filter`、`log10`、`log2`），未声明的缺失值、平滑或插值直接报错。
 
 ## 期刊尺寸与调色板
 
@@ -141,7 +139,7 @@ rfig package examples/basic_contract/figure.contract.yaml --submission
 | IEEE | 88.9 | — | 181.6 | 230 | 小写 (`a, b`) | 6 pt / 8 pt | `PROVISIONAL` |
 | Generic | 89 | 120 | 180 | 220 | 小写 (`a, b`) | 6 pt / 7.5 pt | `UNVERIFIED` |
 
-Nature 主图规则依据 2026-09-11 快照核验，其余 4 家期刊配置目前处于 `PROVISIONAL` 状态；投稿前请对照目标期刊当期作者指南核对。内置调色板：定性 `okabe_ito`（默认）、`tol_bright`、`tol_muted`；连续 `viridis`、`cividis`、`RdBu_r`、`PuOr`；荧光双通道 `magenta_green`、`cyan_yellow`。
+Nature 主图规则依据 2026-09-11 快照核验，其余 4 家目前处于 `PROVISIONAL` 状态；投稿前请对照目标期刊当期作者指南核对。内置调色板：定性 `okabe_ito`（默认）、`tol_bright`、`tol_muted`；连续 `viridis`、`cividis`、`RdBu_r`、`PuOr`；荧光双通道 `magenta_green`、`cyan_yellow`。
 
 ## CLI 命令
 
@@ -157,7 +155,7 @@ Nature 主图规则依据 2026-09-11 快照核验，其余 4 家期刊配置目�
 | `rfig policy list\|explain\|check\|freshness\|sources` | 查询期刊规则、快照状态与官方来源 |
 | `rfig agent detect\|list\|install\|status\|uninstall` | 管理多 Agent 技能安装 |
 | `rfig mcp` | 启动本地 stdio MCP 服务 |
-| `rfig doctor` / `self-test` / `setup` | 检查打包资源、字体并运行端到端自检 |
+| `rfig doctor` / `self-test` / `setup` | 检查内置资源、字体并运行自检 |
 
 退出码：`0` 成功，`2` 契约/输入错误，`3` 策略或图像完整性阻断，`4` 检查失败，`5` 运行环境异常，`6` 内部错误。
 
@@ -175,19 +173,16 @@ Nature 主图规则依据 2026-09-11 快照核验，其余 4 家期刊配置目�
 ```
 
 - 工具（8）：`rfig_inspect_dataset`、`rfig_resolve_journal_policy`、`rfig_scaffold_figure`、`rfig_render_contract`、`rfig_audit_artifact`、`rfig_check_primary_image`、`rfig_draft_caption`、`rfig_package_submission`。
-- 资源（6）：`rfig://presets` 及 5 份 `rfig://rules/*` 规范文档。
+- 资源（6）：`rfig://presets`、`rfig://rules/layout`、`rfig://rules/plots`、`rfig://rules/style`、`rfig://rules/imaging`、`rfig://rules/audit`。
 
 ## 开发检查
 
-开发约定与详细验证记录见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md)。
+开发约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ```bash
 uv sync --all-groups
 uv run ruff check .
 uv run pytest -q
-uv run python scripts/check_versions.py
-uv run python scripts/check_case_collisions.py
-uv run python scripts/sync_skills.py --check
-uv run python scripts/sync_licenses.py --check
+uv run python scripts/check.py
 npm test --workspace @yhyb24p/research-figure
 ```

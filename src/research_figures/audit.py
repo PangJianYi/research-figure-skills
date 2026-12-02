@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from .contracts import FigureContract, RfigError
+from .policy import FigureContract, RfigError
 from .style import get_preset
 
 # Machado et al. (2009) severity=1.0 CVD simulation matrices in linear sRGB.

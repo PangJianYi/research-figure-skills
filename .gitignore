@@ -3,3 +3,5 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+packages/npm/platforms/*/bin/
+packages/npm/platforms/*/launcher-manifest.json

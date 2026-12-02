@@ -1,1 +1,0 @@
-**Fig. 1.** Synthetic benchmark illustrating true-to-size Nature double-column multi-panel composition. **a**, Enzyme activity. **b**, Paired donors. **c**, Differential screen. **d**, Cohort survival. **e**, Dual-channel ROI. Scale bar, 15 µm. [TODO: verify exact sample sizes n, error-bar definitions (SD/SE/95% CI), and statistical tests.]

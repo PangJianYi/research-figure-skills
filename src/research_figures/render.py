@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt
 
 from ._version import __version__
 from .audit import inspect
-from .board import (
+from .plots import (
     plot_dotplot,
     plot_ecdf_compare,
     plot_heatmap_annotated,
@@ -32,7 +32,7 @@ from .board import (
     plot_strip_bar,
     plot_volcano,
 )
-from .contracts import (
+from .policy import (
     BlockedError,
     FigureContract,
     Panel,
@@ -41,10 +41,11 @@ from .contracts import (
     digest,
     dump_yaml,
     graph_from,
+    policy_check,
+    resolve_profile,
     validate_contract,
     validate_graph,
 )
-from .rules import policy_check, resolve_profile
 from .style import HATCHES, MARKERS, get_palette, get_preset, publication_rc
 
 

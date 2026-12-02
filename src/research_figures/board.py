@@ -1,4 +1,4 @@
-"""Fignimble-inspired Python multi-panel FigureBoard, lossless image panels, and data-honest helpers."""
+"""True-to-size multi-panel FigureBoard, lossless image panels, and factual caption drafting."""
 
 from __future__ import annotations
 
@@ -20,17 +20,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from ._version import __version__
-from .contracts import BlockedError, RfigError, digest, dump_yaml
-from .stats import kaplan_meier
-from .style import (
-    LINESTYLES,
-    MARKERS,
-    MEDIUM_SCALE,
-    JournalPreset,
-    get_palette,
-    get_preset,
-    publication_rc,
-)
+from .policy import BlockedError, FigureContract, RfigError, digest, dump_yaml
+from .style import MEDIUM_SCALE, JournalPreset, get_palette, get_preset, publication_rc
 
 FORBIDDEN_PRIMARY_OPS = {
     "healing",
@@ -59,7 +50,6 @@ def primary_integrity(original: Path, operations: list[dict[str, Any]]) -> dict[
 
 
 def _check_channel_colors(channel_colors: list[str] | None) -> list[str]:
-    """Warn on pure red + green fluorescence channel pairings."""
     if not channel_colors:
         return []
     lowered = {c.lower().strip() for c in channel_colors}
@@ -70,6 +60,51 @@ def _check_channel_colors(channel_colors: list[str] | None) -> list[str]:
             "Pure red/green fluorescence channels are not colorblind-safe; use magenta/green or cyan/yellow."
         ]
     return []
+
+
+def draft_caption_from_contract(contract: FigureContract, base: Path) -> str:
+    """Draft a factual caption skeleton from a FigureContract and its declared sources."""
+    sources_map = {s.source_id: s for s in contract.sources}
+    parts = [f"**{contract.figure_id}.** {contract.claim.statement}"]
+
+    for panel in contract.panels:
+        src = sources_map.get(panel.plot.source)
+        n_note = ""
+        if src is not None:
+            path = base / src.path
+            if path.is_file() and src.kind in {"csv", "tsv", "json"}:
+                df = (
+                    pd.read_json(path)
+                    if src.kind == "json"
+                    else pd.read_csv(path, sep="\t" if src.kind == "tsv" else ",")
+                )
+                grp = panel.plot.group or (
+                    panel.plot.x
+                    if panel.plot.type in {"bar", "box", "violin", "point_range", "paired_slope"}
+                    else None
+                )
+                if grp and grp in df.columns:
+                    counts = df.groupby(grp, sort=False).size().to_dict()
+                    n_note = f" ({', '.join(f'{k}: n={v}' for k, v in counts.items())})."
+                else:
+                    n_note = f" (n={len(df)} observations)."
+        unc_note = ""
+        if panel.plot.uncertainty:
+            spec = contract.statistics.get("uncertainty", {}).get(panel.plot.uncertainty)
+            unc_note = f" Uncertainty: {spec or panel.plot.uncertainty}."
+        x_lbl = panel.axes.get("x_label", panel.plot.x or "x")
+        y_lbl = panel.axes.get("y_label", panel.plot.y or "y")
+        parts.append(f"**{panel.id}**, {panel.purpose} ({y_lbl} vs. {x_lbl}){n_note}{unc_note}")
+
+    if contract.transformations:
+        t_names = ", ".join(
+            str(t.get("kind") or t.get("name") or "transform") for t in contract.transformations
+        )
+        parts.append(f"Declared preprocessing: {t_names}.")
+    parts.append(
+        "[TODO: add experimental conditions, baseline controls, statistical test details, and exact n definitions.]"
+    )
+    return " ".join(parts)
 
 
 @dataclass
@@ -84,11 +119,7 @@ class PanelRecord:
 
 
 class FigureBoard:
-    """True-to-size physical-mm multi-panel figure composer.
-
-    Each panel is a plain Python function ``fn(ax)`` or ``fn(ax, data)`` drawn directly
-    at the target journal physical dimensions so typography and line widths never distort.
-    """
+    """True-to-size physical-mm multi-panel figure composer."""
 
     def __init__(
         self,
@@ -139,9 +170,8 @@ class FigureBoard:
         dpi: int | None = None,
     ) -> FigureBoard:
         preset = get_preset(journal)
-        width_mm = preset.resolve_width_mm(width)
         return cls(
-            width_mm=width_mm,
+            width_mm=preset.resolve_width_mm(width),
             height_mm=height_mm,
             journal=journal,
             medium=medium,
@@ -194,8 +224,7 @@ class FigureBoard:
             self.add_grid(1, 1)
         assert self._grid is not None
         if slot is None:
-            idx = len(self.panels)
-            row, col = divmod(idx, self._grid.ncols)
+            row, col = divmod(len(self.panels), self._grid.ncols)
             return self.fig.add_subplot(self._grid[row, col])
         if isinstance(slot, int):
             row, col = divmod(slot, self._grid.ncols)
@@ -204,8 +233,9 @@ class FigureBoard:
 
     def _label_panel(self, ax: plt.Axes, panel_id: str, title: str | None = None) -> None:
         label = panel_id.upper() if self.panel_case.startswith("upper") else panel_id.lower()
-        panel_pt = (self.font_pt + 1.5) * self.scale
-        ax.set_title(label, loc="left", fontweight="bold", fontsize=panel_pt, pad=4.0 * self.scale)
+        ax.set_title(
+            label, loc="left", fontweight="bold", fontsize=(self.font_pt + 1.5) * self.scale, pad=4.0 * self.scale
+        )
         if title:
             ax.set_title(
                 title,
@@ -227,7 +257,6 @@ class FigureBoard:
         title: str | None = None,
         **kwargs: Any,
     ) -> plt.Axes:
-        """Render a Python panel function into the target slot at final print size."""
         if panel_id in self.axes_map:
             raise RfigError(f"duplicate panel id: {panel_id}")
         with matplotlib.rc_context(self.rc):
@@ -265,10 +294,7 @@ class FigureBoard:
         channel_colors: list[str] | None = None,
         title: str | None = None,
     ) -> plt.Axes:
-        """Lossless microscopy/primary image panel with calibrated scale bar and ROI box.
-
-        Never alters original pixels or invents scale calibration.
-        """
+        """Lossless microscopy/primary image panel with calibrated scale bar and ROI box."""
         path = Path(image_path)
         if panel_id in self.axes_map:
             raise RfigError(f"duplicate panel id: {panel_id}")
@@ -288,8 +314,7 @@ class FigureBoard:
         warnings = _check_channel_colors(channel_colors)
 
         with Image.open(path) as im:
-            view = im.crop(crop_px) if crop_px is not None else im
-            arr = np.asarray(view)
+            arr = np.asarray(im.crop(crop_px) if crop_px is not None else im)
 
         with matplotlib.rc_context(self.rc):
             ax = self._resolve_axes(slot=slot, rect_mm=rect_mm)
@@ -307,8 +332,7 @@ class FigureBoard:
                 margin_x = max(4.0, w * 0.05)
                 margin_y = max(4.0, h * 0.06)
                 bar_h = max(2.0, h * 0.025)
-                x0 = w - margin_x - bar_px
-                y0 = h - margin_y - bar_h
+                x0, y0 = w - margin_x - bar_px, h - margin_y - bar_h
                 ax.add_patch(
                     Rectangle((x0, y0), bar_px, bar_h, facecolor=scale_bar_color, edgecolor="none")
                 )
@@ -340,7 +364,6 @@ class FigureBoard:
                         linewidth=1.0 * self.scale,
                     )
                 )
-
             self._label_panel(ax, panel_id, title=title)
 
         self.axes_map[panel_id] = ax
@@ -366,7 +389,6 @@ class FigureBoard:
         data: Any = None,
         **kwargs: Any,
     ) -> plt.Axes:
-        """Create a crisp inset axes inside an existing panel."""
         if parent_panel_id not in self.axes_map:
             raise RfigError(f"unknown parent panel id: {parent_panel_id}")
         parent_ax = self.axes_map[parent_panel_id]
@@ -383,17 +405,12 @@ class FigureBoard:
         return inset
 
     def draft_caption(self, claim: str, *, figure_id: str = "Fig. 1") -> str:
-        """Build a factual caption draft from recorded panels and lossless image operations."""
         chunks = [f"**{figure_id}.** {claim}"]
         for p in self.panels:
             label = p.panel_id.upper() if self.panel_case.startswith("upper") else p.panel_id.lower()
             desc = p.title or p.kind.replace("_", " ")
             scale_ops = [op for op in p.operations if op.get("op") == "scale_bar"]
-            extra = (
-                f" Scale bar, {scale_ops[0]['scale_bar_um']:g} µm."
-                if scale_ops
-                else ""
-            )
+            extra = f" Scale bar, {scale_ops[0]['scale_bar_um']:g} µm." if scale_ops else ""
             chunks.append(f"**{label}**, {desc}.{extra}")
         chunks.append(
             "[TODO: verify exact sample sizes n, error-bar definitions (SD/SE/95% CI), and statistical tests.]"
@@ -445,471 +462,3 @@ class FigureBoard:
         if close:
             plt.close(self.fig)
         return out
-
-
-# ---------------------------------------------------------------------------
-# Data-honest publication panel helpers (always show individual points / error bars)
-# ---------------------------------------------------------------------------
-
-
-def _deterministic_jitter(n: int, spread: float = 0.12, seed: int = 0) -> np.ndarray:
-    rng = np.random.default_rng(seed)
-    return rng.uniform(-spread, spread, size=n)
-
-
-def plot_strip_bar(
-    ax: plt.Axes,
-    df: pd.DataFrame,
-    *,
-    x: str,
-    y: str,
-    error: str | None = "sd",
-    show_points: bool = True,
-    show_n: bool = True,
-    palette: str = "okabe_ito",
-) -> None:
-    """Bar summary with overlaid individual data points and explicit error bars."""
-    colors = get_palette(palette)
-    groups = list(df.groupby(x, sort=False))
-    positions = np.arange(len(groups))
-    labels: list[str] = []
-
-    for idx, (name, frame) in enumerate(groups):
-        vals = frame[y].to_numpy(dtype=float)
-        color = colors[idx % len(colors)]
-        mean = float(np.mean(vals))
-        n = len(vals)
-        err: float | None = None
-        if n > 1 and error:
-            key = error.lower()
-            sd = float(np.std(vals, ddof=1))
-            if key == "sd":
-                err = sd
-            elif key in {"se", "sem"}:
-                err = sd / np.sqrt(n)
-            elif key in {"ci", "ci95", "95% ci"}:
-                err = 1.96 * sd / np.sqrt(n)
-        ax.bar(
-            idx,
-            mean,
-            width=0.58,
-            color=color,
-            alpha=0.35,
-            edgecolor=color,
-            linewidth=0.9,
-            zorder=2,
-        )
-        if err is not None:
-            ax.errorbar(
-                idx,
-                mean,
-                yerr=err,
-                fmt="none",
-                ecolor="#222222",
-                elinewidth=0.9,
-                capsize=2.5,
-                zorder=4,
-            )
-        if show_points:
-            jitter = _deterministic_jitter(n, spread=0.14, seed=idx + 17)
-            ax.scatter(
-                np.full(n, idx, dtype=float) + jitter,
-                vals,
-                s=14,
-                color=color,
-                edgecolors="white",
-                linewidths=0.4,
-                zorder=3,
-            )
-        labels.append(f"{name}\n(n={n})" if show_n and n > 1 else str(name))
-
-    ax.set_xticks(positions)
-    ax.set_xticklabels(labels)
-
-
-def plot_raincloud_box(
-    ax: plt.Axes,
-    df: pd.DataFrame,
-    *,
-    x: str,
-    y: str,
-    violin: bool = False,
-    show_points: bool = True,
-    show_n: bool = True,
-    palette: str = "okabe_ito",
-) -> None:
-    """Box or violin distribution plot with overlaid individual observations."""
-    colors = get_palette(palette)
-    groups = list(df.groupby(x, sort=False))
-    positions = np.arange(1, len(groups) + 1)
-    arrays = [frame[y].to_numpy(dtype=float) for _, frame in groups]
-
-    if violin:
-        parts = ax.violinplot(arrays, positions=positions, showmedians=True, showextrema=False)
-        for idx, body in enumerate(parts["bodies"]):
-            color = colors[idx % len(colors)]
-            body.set_facecolor(color)
-            body.set_edgecolor(color)
-            body.set_alpha(0.32)
-        if "cmedians" in parts:
-            parts["cmedians"].set_color("#111111")
-            parts["cmedians"].set_linewidth(1.1)
-    else:
-        bp = ax.boxplot(
-            arrays,
-            positions=positions,
-            widths=0.45,
-            patch_artist=True,
-            showfliers=not show_points,
-            medianprops={"color": "#111111", "linewidth": 1.1},
-            whiskerprops={"color": "#444444", "linewidth": 0.8},
-            capprops={"color": "#444444", "linewidth": 0.8},
-        )
-        for idx, patch in enumerate(bp["boxes"]):
-            color = colors[idx % len(colors)]
-            patch.set_facecolor(color)
-            patch.set_alpha(0.32)
-            patch.set_edgecolor(color)
-            patch.set_linewidth(0.9)
-
-    labels: list[str] = []
-    for idx, (name, frame) in enumerate(groups):
-        vals = frame[y].to_numpy(dtype=float)
-        n = len(vals)
-        if show_points:
-            jitter = _deterministic_jitter(n, spread=0.12, seed=idx + 31)
-            ax.scatter(
-                np.full(n, idx + 1, dtype=float) + jitter,
-                vals,
-                s=12,
-                color=colors[idx % len(colors)],
-                edgecolors="white",
-                linewidths=0.35,
-                alpha=0.9,
-                zorder=3,
-            )
-        labels.append(f"{name}\n(n={n})" if show_n and n > 1 else str(name))
-
-    ax.set_xticks(positions)
-    ax.set_xticklabels(labels)
-
-
-def plot_line_ci(
-    ax: plt.Axes,
-    df: pd.DataFrame,
-    *,
-    x: str,
-    y: str,
-    group: str | None = None,
-    error: str | None = None,
-    palette: str = "okabe_ito",
-) -> None:
-    """Line plot with redundant color + marker + linestyle encoding and optional error band."""
-    colors = get_palette(palette)
-    groups = [(None, df)] if not group else list(df.groupby(group, sort=False))
-    for idx, (name, frame) in enumerate(groups):
-        color = colors[idx % len(colors)]
-        marker = MARKERS[idx % len(MARKERS)]
-        linestyle = LINESTYLES[idx % len(LINESTYLES)]
-        label = str(name) if name is not None else None
-
-        grouped_x = list(frame.groupby(x, sort=False))
-        has_replicates = any(len(f) > 1 for _, f in grouped_x)
-        if has_replicates and error:
-            xs = [k for k, _ in grouped_x]
-            means = np.array([f[y].mean() for _, f in grouped_x], dtype=float)
-            sds = np.array(
-                [f[y].std(ddof=1) if len(f) > 1 else 0.0 for _, f in grouped_x], dtype=float
-            )
-            ns = np.array([len(f) for _, f in grouped_x], dtype=float)
-            key = error.lower()
-            err = (
-                sds
-                if key == "sd"
-                else sds / np.sqrt(ns)
-                if key in {"se", "sem"}
-                else 1.96 * sds / np.sqrt(ns)
-            )
-            ax.plot(
-                xs,
-                means,
-                color=color,
-                marker=marker,
-                linestyle=linestyle,
-                label=label,
-                zorder=3,
-            )
-            ax.fill_between(xs, means - err, means + err, color=color, alpha=0.18, zorder=2)
-        else:
-            ax.plot(
-                frame[x],
-                frame[y],
-                color=color,
-                marker=marker,
-                linestyle=linestyle,
-                label=label,
-                zorder=3,
-            )
-    if len(groups) > 1:
-        ax.legend(frameon=False)
-
-
-def plot_volcano(
-    ax: plt.Axes,
-    df: pd.DataFrame,
-    *,
-    x: str,
-    y: str,
-    label_col: str | None = None,
-    fc_thresh: float = 1.0,
-    y_thresh: float = 1.301,
-    top_n: int = 8,
-) -> None:
-    """Colorblind-safe volcano plot (blue down / vermilion up / grey NS) with threshold guides."""
-    xv = df[x].to_numpy(dtype=float)
-    yv = df[y].to_numpy(dtype=float)
-    up = (xv >= fc_thresh) & (yv >= y_thresh)
-    down = (xv <= -fc_thresh) & (yv >= y_thresh)
-    ns = ~(up | down)
-
-    ax.scatter(xv[ns], yv[ns], s=10, color="#999999", alpha=0.55, label="NS", linewidths=0)
-    ax.scatter(xv[down], yv[down], s=14, color="#0072B2", alpha=0.85, label="Down", linewidths=0)
-    ax.scatter(xv[up], yv[up], s=14, color="#D55E00", alpha=0.85, label="Up", linewidths=0)
-    ax.axvline(-fc_thresh, color="#555555", linestyle="--", linewidth=0.6)
-    ax.axvline(fc_thresh, color="#555555", linestyle="--", linewidth=0.6)
-    ax.axhline(y_thresh, color="#555555", linestyle="--", linewidth=0.6)
-
-    if label_col and label_col in df.columns:
-        sig = df[up | down].copy()
-        if not sig.empty:
-            sig["_score"] = sig[y].abs() * sig[x].abs()
-            x_span = max(1e-6, float(np.ptp(xv)))
-            y_span = max(1e-6, float(np.ptp(yv)))
-            placed: list[tuple[float, float]] = []
-            offsets = [(4, 3), (-4, 3), (4, -8), (-4, -8), (6, 8), (-6, 8)]
-            for _, row in sig.nlargest(top_n, "_score").iterrows():
-                px, py = float(row[x]), float(row[y])
-                # Skip or stagger labels that sit almost on top of an already annotated gene.
-                close_count = sum(
-                    abs(px - ox) / x_span < 0.14 and abs(py - oy) / y_span < 0.12
-                    for ox, oy in placed
-                )
-                if close_count >= len(offsets):
-                    continue
-                dx, dy = offsets[close_count]
-                ha = "left" if dx >= 0 else "right"
-                ax.annotate(
-                    str(row[label_col]),
-                    (px, py),
-                    xytext=(dx, dy),
-                    textcoords="offset points",
-                    ha=ha,
-                    fontsize=6.0,
-                )
-                placed.append((px, py))
-    y_min, y_max = ax.get_ylim()
-    ax.set_ylim(y_min, y_max + max(0.5, (y_max - y_min) * 0.16))
-    ax.legend(
-        frameon=False,
-        loc="upper center",
-        ncol=3,
-        columnspacing=0.8,
-        handletextpad=0.2,
-        markerscale=0.9,
-    )
-
-
-def plot_heatmap_annotated(
-    ax: plt.Axes,
-    matrix: pd.DataFrame,
-    *,
-    cmap: str = "viridis",
-    annotate: bool = True,
-    fmt: str = ".2g",
-    cbar_label: str | None = None,
-) -> None:
-    """Perceptually uniform heatmap with crisp tick labels and contrast-aware cell text."""
-    arr = matrix.to_numpy(dtype=float)
-    im = ax.imshow(arr, aspect="auto", cmap=cmap)
-    ax.set_xticks(np.arange(matrix.shape[1]))
-    ax.set_yticks(np.arange(matrix.shape[0]))
-    ax.set_xticklabels([str(c) for c in matrix.columns], rotation=35, ha="right")
-    ax.set_yticklabels([str(r) for r in matrix.index])
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-
-    if annotate and arr.size <= 100:
-        vmin, vmax = float(np.nanmin(arr)), float(np.nanmax(arr))
-        mid = (vmin + vmax) / 2.0 if vmax > vmin else vmin
-        for i in range(arr.shape[0]):
-            for j in range(arr.shape[1]):
-                val = arr[i, j]
-                txt_color = "white" if val < mid else "#111111"
-                ax.text(j, i, format(val, fmt), ha="center", va="center", color=txt_color, fontsize=6)
-
-    cbar = ax.figure.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-    if cbar_label:
-        cbar.set_label(cbar_label)
-
-
-def plot_paired_slope(
-    ax: plt.Axes,
-    df: pd.DataFrame,
-    *,
-    x: str,
-    y: str,
-    subject: str,
-    error: str | None = "sd",
-    show_n: bool = True,
-    palette: str = "okabe_ito",
-) -> None:
-    """Paired before/after trajectory plot showing individual subjects plus group mean ± error."""
-    colors = get_palette(palette)
-    conditions = list(dict.fromkeys(df[x].tolist()))
-    pos_map = {c: idx for idx, c in enumerate(conditions)}
-
-    for _, subj_df in df.groupby(subject, sort=False):
-        ordered = subj_df.sort_values(x, key=lambda s: s.map(pos_map))
-        xs = [pos_map[v] for v in ordered[x]]
-        ys = ordered[y].to_numpy(dtype=float)
-        ax.plot(xs, ys, color="#888888", linewidth=0.65, alpha=0.55, zorder=2)
-
-    labels: list[str] = []
-    for idx, cond in enumerate(conditions):
-        vals = df[df[x] == cond][y].to_numpy(dtype=float)
-        color = colors[idx % len(colors)]
-        n = len(vals)
-        mean = float(np.mean(vals))
-        ax.scatter(
-            np.full(n, idx, dtype=float),
-            vals,
-            s=14,
-            color=color,
-            edgecolors="white",
-            linewidths=0.4,
-            zorder=3,
-        )
-        err: float | None = None
-        if n > 1 and error:
-            sd = float(np.std(vals, ddof=1))
-            key = error.lower()
-            err = sd if key == "sd" else sd / np.sqrt(n) if key in {"se", "sem"} else 1.96 * sd / np.sqrt(n)
-        offset = -0.14 if idx == 0 else 0.14
-        ax.errorbar(
-            idx + offset,
-            mean,
-            yerr=err,
-            fmt="D",
-            color=color,
-            ecolor="#111111",
-            elinewidth=1.0,
-            capsize=2.5,
-            markersize=4.2,
-            zorder=4,
-        )
-        labels.append(f"{cond}\n(n={n})" if show_n and n > 1 else str(cond))
-
-    ax.set_xticks(np.arange(len(conditions)))
-    ax.set_xticklabels(labels)
-    ax.set_xlim(-0.35, len(conditions) - 0.65)
-
-
-def plot_dotplot(
-    ax: plt.Axes,
-    df: pd.DataFrame,
-    *,
-    x: str,
-    y: str,
-    size: str,
-    color: str,
-    cmap: str = "viridis",
-    color_label: str | None = None,
-    size_scale: float = 95.0,
-) -> None:
-    """Bubble dot plot (scRNA-seq / pathway enrichment) with perceptually uniform colormap."""
-    x_cats = list(dict.fromkeys(df[x].tolist()))
-    y_cats = list(dict.fromkeys(df[y].tolist()))
-    x_idx = df[x].map({v: i for i, v in enumerate(x_cats)}).to_numpy(dtype=float)
-    y_idx = df[y].map({v: i for i, v in enumerate(y_cats)}).to_numpy(dtype=float)
-    s_raw = df[size].to_numpy(dtype=float)
-    s_max = max(1e-6, float(np.nanmax(s_raw)))
-    sizes = np.clip(s_raw / s_max, 0.08, 1.0) * size_scale
-    c_vals = df[color].to_numpy(dtype=float)
-
-    sc = ax.scatter(
-        x_idx,
-        y_idx,
-        s=sizes,
-        c=c_vals,
-        cmap=cmap,
-        edgecolors="#222222",
-        linewidths=0.45,
-        zorder=3,
-    )
-    ax.set_xticks(np.arange(len(x_cats)))
-    ax.set_xticklabels([str(v) for v in x_cats], rotation=30, ha="right")
-    ax.set_yticks(np.arange(len(y_cats)))
-    ax.set_yticklabels([str(v) for v in y_cats])
-    ax.set_xlim(-0.5, len(x_cats) - 0.5)
-    ax.set_ylim(-0.5, len(y_cats) - 0.5)
-    ax.grid(True, linestyle=":", linewidth=0.4, color="#DDDDDD", zorder=1)
-    cbar = ax.figure.colorbar(sc, ax=ax, fraction=0.05, pad=0.04)
-    if color_label:
-        cbar.set_label(color_label)
-
-
-def plot_kaplan_meier(
-    ax: plt.Axes,
-    df: pd.DataFrame,
-    *,
-    time: str,
-    event: str,
-    group: str | None = None,
-    show_ci: bool = True,
-    palette: str = "okabe_ito",
-) -> None:
-    """Kaplan-Meier survival plot with Greenwood 95% CI bands and censor ticks."""
-    colors = get_palette(palette)
-    groups = [(None, df)] if not group else list(df.groupby(group, sort=False))
-    for idx, (name, frame) in enumerate(groups):
-        color = colors[idx % len(colors)]
-        linestyle = LINESTYLES[idx % len(LINESTYLES)]
-        t_grid, surv, ci_low, ci_high, c_t, c_s = kaplan_meier(
-            frame[time].to_numpy(dtype=float), frame[event].to_numpy(dtype=int)
-        )
-        label = f"{name} (n={len(frame)})" if name is not None else f"n={len(frame)}"
-        ax.step(t_grid, surv, where="post", color=color, linestyle=linestyle, label=label, zorder=3)
-        if show_ci:
-            ax.fill_between(t_grid, ci_low, ci_high, step="post", color=color, alpha=0.16, zorder=2)
-        if len(c_t) > 0:
-            ax.scatter(c_t, c_s, marker="|", s=24, color=color, linewidths=0.9, zorder=4)
-    ax.set_ylim(-0.03, 1.05)
-    ax.legend(frameon=False, loc="lower left")
-
-
-def plot_ecdf_compare(
-    ax: plt.Axes,
-    df: pd.DataFrame,
-    *,
-    value: str,
-    group: str | None = None,
-    show_median: bool = True,
-    palette: str = "okabe_ito",
-) -> None:
-    """Empirical cumulative distribution plot with redundant linestyles and median guides."""
-    colors = get_palette(palette)
-    groups = [(None, df)] if not group else list(df.groupby(group, sort=False))
-    for idx, (name, frame) in enumerate(groups):
-        vals = np.sort(frame[value].dropna().to_numpy(dtype=float))
-        if len(vals) == 0:
-            continue
-        color = colors[idx % len(colors)]
-        linestyle = LINESTYLES[idx % len(LINESTYLES)]
-        y_prob = np.arange(1, len(vals) + 1) / len(vals)
-        label = f"{name} (n={len(vals)})" if name is not None else f"n={len(vals)}"
-        ax.step(vals, y_prob, where="post", color=color, linestyle=linestyle, label=label, zorder=3)
-        if show_median:
-            med = float(np.median(vals))
-            ax.axvline(med, color=color, linestyle=":", linewidth=0.65, alpha=0.65, zorder=2)
-    ax.set_ylim(-0.02, 1.04)
-    ax.legend(frameon=False, loc="lower right")

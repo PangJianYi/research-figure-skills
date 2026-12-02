@@ -29,12 +29,12 @@
 
 ## 任务路由
 
-按任务类型从 [skills/research-figure/rules/](skills/research-figure/rules/) 仅加载对应规则文件：
+按任务类型从 [rules/](rules/) 仅加载对应规则文件：
 
 | 任务类型 | 查阅文件 |
 |---|---|
-| 核心信息设计、期刊物理尺寸表、`FigureBoard` 多面板与论文/海报/幻灯片模式 | [skills/research-figure/rules/design-and-layout.md](skills/research-figure/rules/design-and-layout.md) |
-| 图型选择决策树、个体点/误差棒/样本量规范、统计与生信辅助函数 | [skills/research-figure/rules/quantitative-plots.md](skills/research-figure/rules/quantitative-plots.md) |
-| 色盲安全调色板、荧光伪彩、印刷字号与线宽、矢量字体嵌入 | [skills/research-figure/rules/color-and-typography.md](skills/research-figure/rules/color-and-typography.md) |
-| 显微/原图无损拼版（比例尺、ROI、重复筛查）与蛋白结构工具路由 | [skills/research-figure/rules/microscopy-and-structure.md](skills/research-figure/rules/microscopy-and-structure.md) |
-| 证据绑定示意图、`rfig check` 审计、MCP 工具与投稿打包 | [skills/research-figure/rules/schematics-and-audit.md](skills/research-figure/rules/schematics-and-audit.md) |
+| 核心信息设计、期刊物理尺寸表、`FigureBoard` 多面板与论文/海报/幻灯片模式 | [rules/layout.md](rules/layout.md) |
+| 图型选择决策树、个体点/误差棒/样本量规范、统计与生信辅助函数 | [rules/plots.md](rules/plots.md) |
+| 色盲安全调色板、荧光伪彩、印刷字号与线宽、矢量字体嵌入 | [rules/style.md](rules/style.md) |
+| 显微/原图无损拼版（比例尺、ROI、重复筛查）与蛋白结构工具路由 | [rules/imaging.md](rules/imaging.md) |
+| 证据绑定示意图、`rfig check` 审计、MCP 工具与投稿打包 | [rules/audit.md](rules/audit.md) |

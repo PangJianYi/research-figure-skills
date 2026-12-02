@@ -16,13 +16,21 @@ from .agent import install as install_skill
 from .agent import status as skill_status
 from .agent import uninstall as uninstall_skill
 from .audit import format_audit_markdown, inspect, summarize_dataset
-from .contracts import BlockedError, RfigError, contract_from, dump_yaml, validate_contract
-from .mcp_server import scaffold_figure_files, serve_stdio
+from .board import draft_caption_from_contract
+from .mcp import scaffold_figure_files, serve_stdio
+from .policy import (
+    BlockedError,
+    RfigError,
+    contract_from,
+    dump_yaml,
+    fresh,
+    policy_check,
+    profiles,
+    validate_contract,
+)
 from .render import package, render, schematic
 from .resources import ROOT as RESOURCE_ROOT
 from .resources import read_source_registry, resource_path
-from .rules import fresh, policy_check, profiles
-from .stats import draft_caption_from_contract
 from .style import JOURNAL_PRESETS, PALETTES
 
 app = typer.Typer(no_args_is_help=True, invoke_without_command=True)
@@ -50,8 +58,16 @@ def doctor(json_output: bool = typer.Option(False, "--json")):
     import matplotlib.font_manager as fm
 
     resources_ok = all(
-        RESOURCE_ROOT.joinpath(kind).is_dir()
-        for kind in ("profiles", "schemas", "references", "skills", "selftest", "templates")
+        RESOURCE_ROOT.joinpath(name).exists()
+        for name in (
+            "profiles.yaml",
+            "sources.yaml",
+            "contract.schema.json",
+            "project.toml",
+            "selftest.yaml",
+            "selftest.csv",
+            "skill",
+        )
     )
     output_ok = os.access(Path.cwd(), os.W_OK)
     skill_manifest = Path.cwd() / ".agents" / "skills" / "research-figure-install.json"
@@ -125,13 +141,11 @@ def doctor(json_output: bool = typer.Option(False, "--json")):
 def self_test():
     with tempfile.TemporaryDirectory(prefix="rfig-selftest-") as temp:
         base = Path(temp)
-        fixture = resource_path("selftest", "figure.contract.yaml")
-        data = resource_path("selftest", "metrics.csv")
-        shutil.copy2(fixture, base / "figure.contract.yaml")
-        shutil.copy2(data, base / "metrics.csv")
-        out = render(base / "figure.contract.yaml", root())
+        shutil.copy2(resource_path("selftest.yaml"), base / "selftest.yaml")
+        shutil.copy2(resource_path("selftest.csv"), base / "selftest.csv")
+        out = render(base / "selftest.yaml", root())
         report = inspect(
-            out / "SelfTest.pdf", contract_from(base / "figure.contract.yaml"), base_dir=base
+            out / "SelfTest.pdf", contract_from(base / "selftest.yaml"), base_dir=base
         )
         if report["overall"] != "TECHNICAL_PASS":
             raise RfigError("RF-PREFLIGHT-001 self-test preflight failed")
@@ -155,7 +169,7 @@ def init(journal: str = "generic", phase: str = "draft"):
     path = Path.cwd() / ".rfig"
     (path / "figures").mkdir(parents=True, exist_ok=True)
     profile = "generic.high_impact.v2026-09-11" if journal == "generic" else journal
-    template = resource_path("templates", "project.toml").read_text(encoding="utf-8")
+    template = resource_path("project.toml").read_text(encoding="utf-8")
     (path / "project.toml").write_text(
         template.replace("generic.high_impact.v2026-09-11", profile).replace(
             'phase = "draft"', f'phase = "{phase}"'
@@ -565,7 +579,7 @@ def policy_freshness(journal: str = ""):
 @policy.command("sources")
 def policy_sources(show: bool = False):
     source = read_source_registry()
-    typer.echo(json.dumps(source, indent=2) if show else "bundled:references/sources.yaml")
+    typer.echo(json.dumps(source, indent=2) if show else "bundled:sources.yaml")
 
 
 def main() -> None:

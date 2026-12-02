@@ -6,11 +6,11 @@
 [![Release: v3.0.0](https://img.shields.io/badge/Release-v3.0.0-0072B2.svg)](CHANGELOG.md)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](pyproject.toml)
 
-Research Figure provides a scientific figure specification, a physical-mm Python multi-panel composer (`FigureBoard`), a standalone figure auditor (`rfig check`), a journal policy engine, and a local stdio MCP server (`rfig mcp`). It covers quantitative data figures, multi-panel manuscript layouts, lossless microscopy/blot assembly, molecular structure render layouts, and evidence-bound schematics; general software architecture, UML, and product diagrams belong in engineering diagram tools.
+Research Figure provides a scientific figure specification, a physical-mm Python multi-panel composer (`FigureBoard`), a standalone figure auditor (`rfig check`), a journal policy engine, and a local stdio MCP server (`rfig mcp`). It covers quantitative data plots, multi-panel manuscript figures, lossless microscopy/blot assembly, molecular structure render layouts, and evidence-bound schematics; general software architecture, UML, and product diagrams belong in engineering diagram tools.
 
-![5-panel Nature double-column showcase (183 x 112 mm)](examples/nature_multipanel/outputs/FigShowcase.png)
+![5-panel Nature double-column showcase (183 x 112 mm)](examples/showcase.png)
 
-*Generated at exact Nature double-column dimensions (`183 × 112 mm`) by [examples/nature_multipanel/build_figure.py](examples/nature_multipanel/build_figure.py) and checked with `rfig check --journal nature --strict`. See also the 4-way CVD/grayscale proof sheet ([accessibility_proof.png](examples/nature_multipanel/outputs/accessibility_proof.png)).*
+*Generated at exact Nature double-column dimensions (`183 × 112 mm`) by [examples/showcase.py](examples/showcase.py) and checked with `rfig check --journal nature --strict`. See also the 4-way CVD/grayscale proof sheet ([examples/showcase_cvd.png](examples/showcase_cvd.png)).*
 
 ## Repository Structure
 
@@ -18,14 +18,12 @@ Research Figure provides a scientific figure specification, a physical-mm Python
 |---|---|
 | [SKILL.md](SKILL.md) | Root Agent Skill entry point (direct symlink compatible) |
 | [AGENTS.md](AGENTS.md) | Workflow, dual-track strategy, rule routing, and constraints |
-| [skills/research-figure/](skills/research-figure/) | Synced Skill bundle (`SKILL.md` + 5 on-demand `rules/*.md`) |
-| [src/research_figures/](src/research_figures/) | Python package: `style`, `stats`, `board`, `contracts`, `rules`, `render`, `audit`, `agent`, `mcp_server`, `cli` |
-| [src/research_figures/resources/](src/research_figures/resources/) | Wheel-bundled profiles, source registry, JSON schema, Skill rules, templates, and self-test fixtures |
-| [profiles/](profiles/) & [references/sources.yaml](references/sources.yaml) | Synced journal profiles (Nature, Science, Cell, PNAS, IEEE, generic) and source registry |
-| [examples/nature_multipanel/](examples/nature_multipanel/) | 183×112 mm Nature double-column 5-panel showcase and audit report |
-| [examples/basic_contract/](examples/basic_contract/) | Declarative `FigureContract`, `SemanticGraph`, and submission bundle example |
-| [packages/npm/](packages/npm/) | npm CLI wrapper (`@yhyb24p/research-figure`) and Linux x64 PyApp native launcher |
-| [tests/](tests/) | Unit and integration tests |
+| [rules/](rules/) | 5 on-demand rule documents: `layout.md`, `plots.md`, `style.md`, `imaging.md`, `audit.md` |
+| [src/research_figures/](src/research_figures/) | Python package: `style`, `plots`, `board`, `policy`, `render`, `audit`, `agent`, `mcp`, `cli`, and wheel-bundled `resources/` (`profiles.yaml`, `sources.yaml`, `contract.schema.json`) |
+| [examples/](examples/) | 5-panel Nature showcase (`showcase.py`) and declarative contract fixture (`contract/`) |
+| [packages/npm/](packages/npm/) | npm CLI wrapper (`@yhyb24p/research-figure`) and Linux x64 PyApp platform package |
+| [scripts/](scripts/) | Consistency/sync checker (`check.py`) and release builder (`release.py`) |
+| [tests/](tests/) | Domain tests: `test_render.py`, `test_audit.py`, `test_cli.py` |
 
 ## Installation
 
@@ -112,7 +110,7 @@ report = check_figure(fig, journal="nature", out_dir="outputs/Fig1", cvd_proof=T
 ```
 
 ```bash
-rfig check outputs/Fig1/Fig1.pdf --journal nature --cvd-proof --strict --format md --out outputs/Fig1/audit-report.md
+rfig check outputs/Fig1/Fig1.pdf --journal nature --cvd-proof --strict --format md --out outputs/Fig1/audit.md
 rfig check raw/western_blot.png --screen-duplication --cvd-proof
 ```
 
@@ -121,11 +119,11 @@ Checks include off-page text clipping (PyMuPDF `INFINITE_RECT`), cross-line text
 ### 3. Declarative Contract & Submission Bundle
 
 ```bash
-rfig validate examples/basic_contract/figure.contract.yaml
-rfig render examples/basic_contract/figure.contract.yaml
-rfig check examples/basic_contract/outputs/Fig1/Fig1.pdf --contract examples/basic_contract/figure.contract.yaml --cvd-proof --strict
-rfig caption examples/basic_contract/figure.contract.yaml
-rfig package examples/basic_contract/figure.contract.yaml --submission
+rfig validate examples/contract/figure.yaml
+rfig render examples/contract/figure.yaml
+rfig check examples/contract/outputs/Fig1/Fig1.pdf --contract examples/contract/figure.yaml --cvd-proof --strict
+rfig caption examples/contract/figure.yaml
+rfig package examples/contract/figure.yaml --submission
 ```
 
 Supports CSV, TSV, and JSON tables plus explicit transformations (`dropna`, `filter`, `log10`, `log2`); undeclared missing values, smoothing, or interpolation fail validation.
@@ -157,7 +155,7 @@ Nature main-figure dimensions are verified against the 2026-09-11 snapshot; Scie
 | `rfig policy list\|explain\|check\|freshness\|sources` | Query journal rules, snapshot freshness, and source registry |
 | `rfig agent detect\|list\|install\|status\|uninstall` | Manage multi-agent Skill installation |
 | `rfig mcp` | Start the local stdio MCP server |
-| `rfig doctor` / `self-test` / `setup` | Check packaged resources, fonts, and run end-to-end self-test |
+| `rfig doctor` / `self-test` / `setup` | Check packaged resources, fonts, and run self-test |
 
 Exit codes: `0` success, `2` contract/input error, `3` policy or integrity block, `4` audit failure, `5` runtime error, `6` internal error.
 
@@ -175,19 +173,16 @@ Exit codes: `0` success, `2` contract/input error, `3` policy or integrity block
 ```
 
 - Tools (8): `rfig_inspect_dataset`, `rfig_resolve_journal_policy`, `rfig_scaffold_figure`, `rfig_render_contract`, `rfig_audit_artifact`, `rfig_check_primary_image`, `rfig_draft_caption`, `rfig_package_submission`.
-- Resources (6): `rfig://presets` and 5 `rfig://rules/*` documents.
+- Resources (6): `rfig://presets`, `rfig://rules/layout`, `rfig://rules/plots`, `rfig://rules/style`, `rfig://rules/imaging`, `rfig://rules/audit`.
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 uv sync --all-groups
 uv run ruff check .
 uv run pytest -q
-uv run python scripts/check_versions.py
-uv run python scripts/check_case_collisions.py
-uv run python scripts/sync_skills.py --check
-uv run python scripts/sync_licenses.py --check
+uv run python scripts/check.py
 npm test --workspace @yhyb24p/research-figure
 ```
