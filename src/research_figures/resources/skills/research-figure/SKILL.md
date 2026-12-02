@@ -29,7 +29,7 @@ description: Formal publication-grade scientific figure specification, Python mu
 - **严禁对原始研究图像做生成式修饰**：显微、凝胶、免疫印迹、组织切片等原始图像只读保留 SHA-256，禁止 healing/clone/content-aware/AI 去噪/AI 超分；禁止使用通用生图模型生成数据图或蛋白结构。
 - **严禁仅用柱状图隐藏分布或未标注误差棒含义**：连续型数据优先展示个体点（strip/swarm/raincloud），误差棒必须写清 `SD`、`SE` 或 `95% CI` 及各组 `n`。
 - **严禁使用纯红绿配色与单通道语义**：默认使用 Okabe-Ito / Paul Tol 与感知均匀色图（`viridis`/`cividis`/`RdBu_r`），并辅以线型、点形或纹理冗余编码；荧光双通道用紫红/绿（Magenta/Green）或青/黄（Cyan/Yellow）。
-- **严禁宣称“期刊认证/保证录用”**：预检只输出技术通过状态、策略快照日期与待人工复核项。
+- **按实报告检查结论**：预检只输出技术状态、策略快照日期与待人工复核项，不将技术通过等同于期刊认证或录用保证。
 
 ## 按需加载领域规则（Task Routing）
 

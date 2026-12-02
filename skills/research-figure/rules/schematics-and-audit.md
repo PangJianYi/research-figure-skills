@@ -6,7 +6,7 @@
 - **排版期间严禁增删语义节点或捏造因果箭头**；由 `rfig schematic semantic-graph.yaml` 确定性生成可编辑 SVG（基于拓扑分层布局与 Okabe-Ito 分类描边）。
 - 若需绘制与科学证据无关的通用工程架构/UML/云拓扑图，请路由至通用技术图技能，不要混用 `SemanticGraph`。
 
-## 2. 独立审计与视觉自检闭环（借鉴 `mint.check`）
+## 2. 独立审计与视觉自检（借鉴 `mint.check`）
 所有科研图——无论用 `FigureBoard`、YAML 契约，还是独立 Matplotlib/Seaborn/R 脚本生成——在交付前都必须过审：
 
 ### CLI 审计与数据工具
@@ -37,22 +37,20 @@ report = check_figure(fig, journal="nature", out_dir="outputs/Fig1", cvd_proof=T
 
 > **视觉自检强制步骤**：运行 `rfig check --cvd-proof` 后，**必须实际查看渲染出的 PNG 与 `accessibility_proof.png`**，确认无视觉拥挤、图例不遮挡数据、色盲/灰度下分组仍清晰可辨；发现问题立刻修改代码重出并复检。
 
-## 3. MCP 工具与规范资源闭环（`rfig mcp`）
-本地 stdio MCP 服务（零外部依赖）暴露 **8 个原子工具**与 **`rfig://` 规范资源**：
+## 3. MCP 工具与规范资源（`rfig mcp`）
+本地 stdio MCP 服务（零外部依赖）暴露 **8 个工具**与 **`rfig://` 规范资源**：
 - `rfig_inspect_dataset`：读 CSV/TSV/JSON 结构与统计摘要（画图前必调）
 - `rfig_resolve_journal_policy`：查目标期刊物理尺寸、字号与 AI 策略
 - `rfig_scaffold_figure`：生成 `FigureBoard` Python 脚本与配套契约
-- `rfig_render_contract`：校验 + 策略门控 + 渲染 + 自动预检与 CVD 证明
+- `rfig_render_contract`：校验 + 策略检查 + 渲染 + 自动预检与 CVD 证明
 - `rfig_audit_artifact`：独立审计任意 PDF/SVG/PNG（含越界裁切、跨行重叠、Type3 字体、栅格化检测与 CVD 筛查）
-- `rfig_check_primary_image`：原始显微/印迹图只读哈希、操作门禁、区块重复筛查与通道伪彩校验
+- `rfig_check_primary_image`：原始显微/印迹图只读哈希、操作限制检查、区块重复筛查与通道伪彩校验
 - `rfig_draft_caption`：基于契约与真实源数据起草事实性图注骨架
 - `rfig_package_submission`：生成投稿级交付目录
 - MCP Resources：`rfig://presets`、`rfig://rules/design-and-layout`、`rfig://rules/quantitative-plots`、`rfig://rules/color-and-typography`、`rfig://rules/microscopy-and-structure`、`rfig://rules/schematics-and-audit`
 
-## 4. 投稿打包与合规表述边界
+## 4. 投稿打包与检查结论表述
 运行 `rfig package figure.contract.yaml --submission`（或 `rfig submit Fig1`）输出：
 `artwork/`（PDF/SVG/PNG）、`source-data/`（原始 CSV）、`manifests/`（`provenance.yaml`、`data-lineage.yaml`、`ai-usage.yaml`、`asset-manifest.yaml`）、`audit/`（`preflight.json` + `accessibility_proof.png`）。
 
-**交付表述纪律**：
-- 只陈述“技术预检状态（`TECHNICAL_PASS` / `CONDITIONAL`）”、“策略快照日期与验证级别（`VERIFIED` / `PROVISIONAL`）”及“仍需人工核查项”。
-- **绝不输出**“已获期刊认证”、“完全符合 Nature/Cell/Science 要求”或“保证录用”。
+交付结论只陈述技术预检状态（`TECHNICAL_PASS` / `CONDITIONAL`）、策略快照日期与验证级别（`VERIFIED` / `PROVISIONAL`）及仍需人工核查项。

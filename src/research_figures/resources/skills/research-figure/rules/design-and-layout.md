@@ -39,7 +39,7 @@ report = check_figure(board.fig, journal="nature", out_dir=out, cvd_proof=True)
 需要投海报或做组会 PPT 时，仅改 `medium="poster"` 或 `medium="slides"` 即可等比放大画布、字号与线宽，数据与子图函数零改动。
 
 ### 快轨：声明式 `figure.contract.yaml`
-适用于标准统计图与需要强制策略门禁 / CI 回归的投稿场景：
+适用于标准统计图与需要强制策略校验 / CI 回归的投稿场景：
 - 支持 `layout.grid`（`nrows`、`ncols`、`width_ratios`、`height_ratios`）与 `layout.slots`（跨行跨列）。
 - 命令链：`rfig validate figure.contract.yaml` → `rfig render figure.contract.yaml` → `rfig check outputs/Fig1/Fig1.pdf --contract figure.contract.yaml` → `rfig package figure.contract.yaml --submission`。
 
