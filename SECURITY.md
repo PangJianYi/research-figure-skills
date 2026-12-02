@@ -2,7 +2,7 @@
 
 ## 漏洞报告
 
-如发现疑似安全漏洞，请通过 GitHub 仓库的 Security Advisories 通道（`Yhyb24P/research-figure-skills`）私密报告。请勿在公开 Issue 中披露未修复的安全问题，也不要在报告中附带未发表的科研原始数据或可识别患者/受试者信息的影像。
+如发现疑似安全漏洞，请通过 GitHub 仓库的 Security Advisories 通道（`PangJianYi/research-figure-skills`）私密报告。请勿在公开 Issue 中披露未修复的安全问题，也不要在报告中附带未发表的科研原始数据或可识别患者/受试者信息的影像。
 
 ## 本地运行与完整性保障
 

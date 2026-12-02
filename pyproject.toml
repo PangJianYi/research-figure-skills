@@ -17,8 +17,8 @@ rfig = "research_figures.cli:main"
 research-figure = "research_figures.cli:main"
 
 [project.urls]
-Repository = "https://github.com/Yhyb24P/research-figure-skills"
-Issues = "https://github.com/Yhyb24P/research-figure-skills/issues"
+Repository = "https://github.com/PangJianYi/research-figure-skills"
+Issues = "https://github.com/PangJianYi/research-figure-skills/issues"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
